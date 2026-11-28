@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Turkey Run</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0d0f0a; font-family: 'Trebuchet MS', Verdana, sans-serif; }
+  #scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  .hidden { display: none !important; }
+
+  /* ---------- HUD ---------- */
+  #hud { position: fixed; inset: 0; pointer-events: none; }
+  .hudPanel {
+    position: absolute; top: 14px; padding: 8px 16px;
+    background: rgba(20, 14, 8, 0.72); border: 2px solid rgba(214, 158, 46, 0.85);
+    border-radius: 10px; color: #ffe9b0; font-weight: bold; letter-spacing: 0.06em;
+    text-shadow: 0 1px 0 #000;
+  }
+  #hudScore { left: 16px; font-size: 22px; }
+  #hudScore small { display:block; font-size: 10px; color:#d9a94e; letter-spacing:.14em; }
+  #hudDist { right: 16px; font-size: 16px; text-align: right; }
+  #hudDist small { display:block; font-size: 10px; color:#d9a94e; letter-spacing:.14em; }
+  #hudChase {
+    left: 50%; transform: translateX(-50%); top: 14px;
+    min-width: 220px; text-align: center; font-size: 13px;
+  }
+  #chaseBar { height: 10px; margin-top: 5px; background: #3a2412; border-radius: 5px; overflow: hidden; }
+  #chaseFill { height: 100%; width: 60%; background: linear-gradient(90deg,#7ec24a,#e0a12e,#d23b22); transition: width .12s; }
+  #hudToast {
+    position: absolute; left: 50%; top: 26%; transform: translate(-50%,-50%);
+    font-size: 44px; font-weight: 900; color: #ffd75e; letter-spacing: .08em;
+    text-shadow: 0 3px 0 #5c2a08, 0 6px 18px rgba(0,0,0,.6);
+  }
+  .hudKeys { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%);
+    color: rgba(255,240,200,.75); font-size: 12px; letter-spacing: .1em; text-shadow: 0 1px 0 #000; }
+
+  /* ---------- overlay screens ---------- */
+  .screen {
+    position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(ellipse at 50% 30%, rgba(46,24,8,0.55), rgba(8,6,3,0.88));
+  }
+  .panel {
+    text-align: center; color: #ffe9b0; padding: 40px 56px;
+    background: rgba(24, 16, 8, 0.82); border: 3px solid #d69e2e; border-radius: 18px;
+    box-shadow: 0 20px 60px rgba(0,0,0,.65), inset 0 0 40px rgba(214,158,46,.12);
+    max-width: 620px;
+  }
+  .panel h1 {
+    margin: 0 0 6px; font-size: 58px; letter-spacing: .06em; color: #ffb933;
+    text-shadow: 0 3px 0 #6b3410, 0 8px 24px rgba(0,0,0,.7);
+  }
+  .panel h1 .small { display:block; font-size: 20px; color:#f0c27a; letter-spacing:.5em; margin-bottom:4px; }
+  .tagline { margin: 0 0 18px; color: #e8c98a; font-style: italic; font-size: 17px; }
+  .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 26px; text-align: left;
+    margin: 16px auto 20px; font-size: 14px; }
+  .controls b { color: #ffd75e; display: inline-block; min-width: 110px; }
+  button {
+    font: inherit; font-size: 24px; font-weight: 900; letter-spacing: .1em; cursor: pointer;
+    color: #2b1608; background: linear-gradient(#ffd75e, #e0932b);
+    border: 0; border-radius: 12px; padding: 14px 44px;
+    box-shadow: 0 5px 0 #8a4a12, 0 10px 24px rgba(0,0,0,.5);
+  }
+  button:active { transform: translateY(3px); box-shadow: 0 2px 0 #8a4a12; }
+  #endDetail { font-size: 17px; color: #e8c98a; min-height: 22px; }
+  #endScore { font-size: 30px; font-weight: 900; color: #ffd75e; margin: 14px 0 20px; }
+  .hint { font-size: 13px; color: #c8a468; margin: 14px 0 0; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.min.js" } }
+</script>
+</head>
+<body>
+<canvas id="scene" aria-label="Turkey Run: a turkey fleeing the farmer through the farmyard to reach the forest"></canvas>
+<p id="status" role="status" aria-live="polite"></p>
+
+<div id="hud" class="hidden">
+  <div class="hudPanel" id="hudScore"><small>CORN</small><span id="scoreVal">0</span></div>
+  <div class="hudPanel" id="hudDist"><small>FOREST</small><span id="distVal">800m</span></div>
+  <div class="hudPanel" id="hudChase">FARMER<div id="chaseBar"><div id="chaseFill"></div></div></div>
+  <div class="hudPanel" id="hudToast" class="hidden"></div>
+  <div class="hudKeys">&larr;&rarr; dodge &nbsp;&middot;&nbsp; SPACE jump &nbsp;&middot;&nbsp; reach the forest gate</div>
+</div>
+
+<div id="titleScreen" class="screen">
+  <div class="panel">
+    <h1><span class="small">THANKSGIVING EVE</span>TURKEY&nbsp;RUN</h1>
+    <p class="tagline">The farmer sharpened his knife. The forest is 800 meters ahead. Run.</p>
+    <button id="startBtn">RUN!</button>
+    <div class="controls">
+      <div><b>&larr; / &rarr;</b><span>switch lane</span></div>
+      <div><b>SPACE / &uarr;</b><span>jump fences</span></div>
+      <div><b>CORN</b><span>+10 points</span></div>
+      <div><b>STUMBLE</b><span>the farmer closes in</span></div>
+    </div>
+    <p class="hint">Hay bales and tractors block a whole lane — dodge them. Fences can be jumped.
+    Reach the forest gate before the farmer catches you.</p>
+  </div>
+</div>
+
+<div id="endScreen" class="screen hidden">
+  <div class="panel">
+    <h1 id="endTitle">ESCAPED!</h1>
+    <p id="endDetail"></p>
+    <div id="endScore"></div>
+    <button id="restartBtn">RUN&nbsp;AGAIN</button>
+  </div>
+</div>
+
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
